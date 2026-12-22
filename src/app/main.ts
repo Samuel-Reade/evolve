@@ -1,0 +1,315 @@
+import { COURSE } from '../evolve/trial.ts';
+import { decodeShared, encodeShared, type Shared } from '../share/link.ts';
+import type { Blueprint } from '../sim/blueprint.ts';
+import { presets } from '../sim/presets.ts';
+import { EARTH, makeWorld, type World, type WorldSettings } from '../sim/world.ts';
+import { Editor } from './editor.ts';
+import { Lab } from './lab/lab.ts';
+import { Scene } from './paper/scene.ts';
+import type {
+  AncestorMessage, CastMessage, FrameMessage, GenerationMessage, LabMessage, LabReport, PauseMessage, PickMessage,
+  PosesMessage, StartMessage, StillsMessage, WorldMessage,
+} from './protocol.ts';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const canvas = $<HTMLCanvasElement>('view');
+const picker = $<HTMLSelectElement>('creature');
+const sliders = {
+  gravity: $<HTMLInputElement>('gravity'),
+  ice: $<HTMLInputElement>('ice'),
+  hills: $<HTMLInputElement>('hills'),
+  gaps: $<HTMLInputElement>('gaps'),
+};
+const trySlider = $<HTMLInputElement>('try');
+
+const evolution = new Worker(new URL('./evolution.worker.ts', import.meta.url), { type: 'module' });
+const stage = new Worker(new URL('./stage.worker.ts', import.meta.url), { type: 'module' });
+const tellBoth = (message: StartMessage | WorldMessage | PauseMessage | LabMessage) => {
+  stage.postMessage(message);
+  evolution.postMessage(message);
+};
+
+/** Presets, then anything drawn here or opened from a link. */
+const creatures: Blueprint[] = [];
+let world: World = EARTH;
+let run = 0;
+let seed = 0;
+let latest: GenerationMessage | null = null;
+let frame: FrameMessage | null = null;
+/** The walk as still poses, for visitors who asked for less motion. */
+let poses: FrameMessage[] | null = null;
+
+/** A brain worth watching again. */
+interface Try {
+  /** Who it belongs to, in the family tree. */
+  id: number;
+  title: string;
+  generation: number;
+  genome: Float32Array;
+}
+/** Everyone who has been the best so far, in order. */
+let tries: Try[] = [];
+/** The earlier try on stage, or null while the stage keeps up with evolution. */
+let past: Try | null = null;
+
+// ---- Runs ----
+
+function start(newSeed: number, founder?: Float32Array): void {
+  seed = newSeed;
+  tries = [];
+  trySlider.max = '0';
+  latest = null;
+  frame = null;
+  poses = null;
+  lab.begin(current());
+  tellBoth({ type: 'start', run: ++run, blueprint: current(), world: settingsOf(world), seed, founder });
+  $('seed').textContent = String(seed);
+  watch(null);
+  if (!founder) return;
+  // Whoever arrived in a link goes on first, alone. Evolution numbers a founder 0.
+  const arrived: Try = { id: 0, title: `${current().name} as it arrived`, generation: 0, genome: founder };
+  tries.push(arrived);
+  perform(arrived.title, [arrived.genome], true);
+}
+
+/** The only unseeded choice on the page. */
+const startAfresh = () => {
+  history.replaceState(null, '', location.pathname + location.search);
+  start(Math.floor(Math.random() * 1e6));
+};
+
+const current = () => creatures[picker.selectedIndex]!;
+
+function addCreature(bp: Blueprint): void {
+  creatures.push(bp);
+  picker.add(new Option(bp.name));
+  picker.selectedIndex = creatures.length - 1;
+}
+
+evolution.onmessage = ({ data }: MessageEvent<GenerationMessage | AncestorMessage | LabReport>) => {
+  if (data.run !== run) return;
+  if (data.type === 'report') return lab.receive(data);
+  if (data.type === 'ancestor') {
+    return watch({ id: data.id, title: `Ancestor from generation ${data.born}`, generation: data.born, genome: data.genome });
+  }
+  const { generation, best, cast } = data;
+  const firstFinish = best.time !== null && latest?.best.time === null;
+  if (firstFinish) say('First finish! Now the fastest time wins.');
+  latest = data;
+  $('generation').textContent = String(generation);
+  const finished = best.time !== null;
+  $('best-name').textContent = finished ? 'Best time' : 'Best';
+  $('best').textContent = (best.time ?? Math.max(0, best.distance)).toFixed(1);
+  $('best-unit').textContent = finished ? 'seconds' : `of ${COURSE}`;
+  $('best-of').hidden = finished;
+  if (tries.at(-1)?.id !== best.id) {
+    tries.push({ id: best.id, title: `Best of generation ${generation}`, generation, genome: cast[0]! });
+    trySlider.max = String(tries.length - 1);
+  }
+  if (!past) keepUp(data, firstFinish); // which is worth cutting a round short for
+};
+stage.onmessage = ({ data }: MessageEvent<FrameMessage | PosesMessage>) => {
+  if (data.run !== run) return;
+  if (data.type === 'poses') poses = data.moments;
+  else frame = data;
+};
+
+// ---- Then and now ----
+
+function perform(title: string, cast: Float32Array[], atOnce: boolean): void {
+  const message: CastMessage = { type: 'cast', run, title, cast, atOnce };
+  stage.postMessage(message);
+}
+
+/** Show the present: the best so far and its crowd. */
+function keepUp({ generation, best, cast }: GenerationMessage, atOnce: boolean): void {
+  perform(`Best of generation ${generation}`, cast, atOnce);
+  lab.show(best.id);
+}
+
+/** Put an earlier try on stage by itself, or go back to the present. */
+function watch(which: Try | null): void {
+  const returning = past !== null && which === null;
+  past = which;
+  $('past').hidden = !past;
+  $('earlier').textContent = past ? 'Back to now' : 'Earlier tries';
+  if (past) {
+    perform(past.title, [past.genome], true);
+    lab.show(past.id);
+    // An ancestor picked in the lab may never have been the best: point at whoever was, at the time.
+    const { generation } = past;
+    const at = tries.includes(past) ? tries.indexOf(past) : tries.filter((t) => t.generation <= generation).length - 1;
+    trySlider.value = String(at);
+    trySlider.ariaValueText = past.title;
+  } else if (returning && latest) keepUp(latest, true);
+}
+
+$('earlier').onclick = () => watch(past ? null : (tries[0] ?? null));
+trySlider.oninput = () => watch(tries[Number(trySlider.value)] ?? null);
+
+// ---- World ----
+
+function readSliders(): WorldSettings {
+  return {
+    gravity: EARTH.gravity * Number(sliders.gravity.value),
+    friction: EARTH.friction * (1 - 0.95 * Number(sliders.ice.value)),
+    hills: Number(sliders.hills.value),
+    gaps: Number(sliders.gaps.value),
+  };
+}
+
+function showOnSliders({ gravity, friction, hills, gaps }: WorldSettings): void {
+  sliders.gravity.value = String(gravity / EARTH.gravity);
+  sliders.ice.value = String((1 - friction / EARTH.friction) / 0.95);
+  sliders.hills.value = String(hills);
+  sliders.gaps.value = String(gaps);
+}
+
+/** The part of a world that can be posted; workers rebuild the ground themselves. */
+function settingsOf({ gravity, friction, hills, gaps }: World): WorldSettings {
+  return { gravity, friction, hills, gaps };
+}
+
+let settling = 0;
+for (const slider of Object.values(sliders)) {
+  slider.oninput = () => {
+    // Wait for a dragged slider to pause: evolution re-tests everyone on each change.
+    clearTimeout(settling);
+    settling = window.setTimeout(() => {
+      world = makeWorld(readSliders());
+      tellBoth({ type: 'world', world: settingsOf(world) });
+    }, 150);
+  };
+}
+
+// ---- Lab ----
+
+const lab = new Lab((id) => {
+  const message: PickMessage = { type: 'pick', run, id };
+  evolution.postMessage(message);
+});
+
+$('look').onclick = () => {
+  lab.toggle(!lab.isOpen);
+  $('look').setAttribute('aria-pressed', String(lab.isOpen));
+  tellBoth({ type: 'lab', open: lab.isOpen });
+};
+
+// ---- Links ----
+
+function openLink(): boolean {
+  if (!location.hash.startsWith('#c=')) return false;
+  const found = decodeShared(location.hash.slice(3));
+  if (!found) {
+    say('That link is damaged, so here is a new creature instead.');
+    return false;
+  }
+  world = makeWorld(found.world);
+  showOnSliders(found.world);
+  addCreature(found.blueprint);
+  start(found.seed, found.genome);
+  say(`${found.blueprint.name} arrived from a link, brain and all.`);
+  return true;
+}
+
+$('copy').onclick = async () => {
+  // What you see is what you send.
+  const chosen = past ?? (latest && { genome: latest.cast[0]!, generation: latest.generation });
+  if (!chosen) return;
+  const parcel: Shared = { blueprint: current(), genome: chosen.genome, world: settingsOf(world), seed };
+  const hash = `#c=${encodeShared(parcel)}`;
+  history.replaceState(null, '', hash);
+  try {
+    await navigator.clipboard.writeText(location.href);
+    say(`Link copied. It holds ${current().name} and its brain from generation ${chosen.generation}.`);
+  } catch {
+    say('The link is in the address bar. This browser would not let me copy it.');
+  }
+};
+
+window.onhashchange = () => {
+  if (openLink()) closeEditor();
+};
+
+// ---- Editor ----
+
+let drawing = false;
+const editor = new Editor((bp) => {
+  closeEditor();
+  addCreature(bp);
+  startAfresh();
+}, closeEditor);
+
+function closeEditor(): void {
+  editor.close();
+  drawing = false;
+  $('show').hidden = false;
+  rest();
+}
+
+$('draw').onclick = () => {
+  drawing = true;
+  $('show').hidden = true;
+  editor.open(current());
+  rest();
+};
+
+/** Evolving is hard work for a phone, so stop while drawing or out of sight. */
+function rest(): void {
+  tellBoth({ type: 'pause', paused: drawing || document.hidden });
+}
+document.onvisibilitychange = rest;
+
+// ---- Less motion ----
+
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let stills = false;
+
+function setStills(on: boolean): void {
+  stills = on;
+  frame = null;
+  poses = null;
+  const message: StillsMessage = { type: 'stills', on };
+  stage.postMessage(message);
+  $('play').hidden = !lessMotion.matches;
+  $('play').textContent = on ? 'Play the walks' : 'Hold still';
+}
+$('play').onclick = () => setStills(!stills);
+lessMotion.onchange = () => setStills(lessMotion.matches);
+
+// ---- Page ----
+
+const scene = new Scene();
+
+let quiet = 0;
+function say(text: string): void {
+  $('message').textContent = text;
+  clearTimeout(quiet);
+  quiet = window.setTimeout(() => ($('message').textContent = ''), 8000);
+}
+
+function paint(): void {
+  requestAnimationFrame(paint);
+  if (drawing) return;
+  const show = { blueprint: current(), world, best: latest?.best ?? null };
+  if (stills) {
+    if (!poses) return;
+    scene.drawStill(canvas, show, poses);
+    lab.think(poses[1]!);
+  } else if (frame) {
+    scene.draw(canvas, show, frame);
+    lab.think(frame);
+  }
+}
+
+for (const bp of presets) addCreature(bp);
+picker.selectedIndex = 0;
+picker.onchange = startAfresh;
+$('again').onclick = startAfresh;
+if (!openLink()) {
+  const asked = Number(new URLSearchParams(location.search).get('seed'));
+  if (asked) start(asked);
+  else startAfresh();
+}
+if (lessMotion.matches) setStills(true);
+paint();

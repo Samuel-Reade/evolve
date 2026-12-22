@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Watch It Walk</title>
+    <meta name="description" content="Creatures cut from paper teach themselves to walk while you watch. Draw your own and see what it learns." />
+    <meta name="theme-color" content="#f3f4f0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 15 7 29M17 15l7 13' stroke='%232b4370' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M25 8l6 3-6 3z' fill='%23f7b92f'/%3E%3Ccircle cx='17' cy='11' r='9' fill='%23e4502f'/%3E%3Ccircle cx='20' cy='9' r='3' fill='%23fff'/%3E%3Ccircle cx='21' cy='9' r='1.5' fill='%232e3338'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/app/style.css" />
+  </head>
+  <body>
+    <section id="show">
+      <header>
+        <h1 aria-label="Watch It Walk"><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">t</span><span aria-hidden="true">c</span><span aria-hidden="true">h</span><i></i><span aria-hidden="true">I</span><span aria-hidden="true">t</span><i></i><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">l</span><span aria-hidden="true">k</span></h1>
+        <p class="score">
+          <span>Generation <b id="generation">0</b></span>
+          <span><span id="best-name">Best</span> <b id="best">0</b> <span id="best-unit">of 10</span> <span id="best-of">body lengths</span></span>
+        </p>
+        <div class="tools">
+          <button id="draw" class="main">Draw your own</button>
+          <button id="earlier">Earlier tries</button>
+          <button id="look" aria-pressed="false" aria-controls="lab">Look inside</button>
+          <button id="copy">Copy link</button>
+        </div>
+      </header>
+      <div id="split">
+        <canvas id="view" role="img" aria-label="Paper creatures walking to a finish line: the best so far, and the crowd behind it"></canvas>
+        <p id="message" class="card" role="status"></p>
+        <aside id="lab" aria-label="Look inside" hidden>
+          <figure>
+            <h2>Its brain, thinking</h2>
+            <canvas id="brain" role="img" aria-label="The network from senses to muscles, with its signals moving"></canvas>
+            <div class="row">
+              <span class="key" style="--ink: #ec4647">pushes a cell up, a muscle longer</span>
+              <span class="key" style="--ink: #257de0">pushes it down, or shorter</span>
+              <span>Thicker is stronger.</span>
+            </div>
+            <p id="cell"></p>
+          </figure>
+          <figure>
+            <h2>How far, then how fast</h2>
+            <div class="row">
+              <span class="key" style="--ink: #257de0">Best <b id="read-best"></b></span>
+              <span class="key" style="--ink: #8a8a8a">Typical <b id="read-typical"></b></span>
+              <span>Generation <b id="read-generation"></b></span>
+            </div>
+            <canvas id="progress" role="img" aria-label="Results by generation; the table below has the numbers"></canvas>
+            <details>
+              <summary>Show the numbers</summary>
+              <table>
+                <thead><tr><th scope="col">Generation</th><th scope="col">Best</th><th scope="col">Typical</th></tr></thead>
+                <tbody id="numbers"></tbody>
+              </table>
+            </details>
+          </figure>
+          <figure>
+            <h2>Family tree</h2>
+            <p>Four islands breed apart. An island that stops improving is given over to newcomers. The blue line is the best so far and its ancestors: pick one to watch it walk.</p>
+            <canvas id="family" aria-hidden="true"></canvas>
+            <input id="forebear" type="range" min="0" step="1" aria-label="Ancestor to watch, by generation" />
+            <p id="kin"></p>
+          </figure>
+          <p>Seed <span id="seed"></span>. Add <code>?seed=</code> to the address to repeat a run.</p>
+        </aside>
+      </div>
+      <div id="past" hidden>
+        <span>First try</span>
+        <input id="try" type="range" min="0" value="0" step="1" aria-label="Which earlier try to watch" />
+        <span>Latest</span>
+      </div>
+      <div class="tray">
+        <label class="card">Creature <select id="creature"></select></label>
+        <button id="again">Start again</button>
+        <button id="play" hidden>Play the walks</button>
+        <label>Gravity <input id="gravity" type="range" min="0.2" max="2" step="0.1" value="1" /></label>
+        <label>Ice <input id="ice" type="range" min="0" max="1" step="0.05" value="0" /></label>
+        <label>Hills <input id="hills" type="range" min="0" max="1" step="0.05" value="0" /></label>
+        <label>Gaps <input id="gaps" type="range" min="0" max="1" step="0.05" value="0" /></label>
+      </div>
+    </section>
+    <section id="editor" hidden>
+      <header>
+        <button data-tool="bone">Bone</button>
+        <button data-tool="muscle">Muscle</button>
+        <button data-tool="move">Move</button>
+        <button data-tool="head">Head</button>
+        <button data-tool="erase">Rub out</button>
+        <button id="undo">Undo</button>
+        <button id="clear">Blank page</button>
+        <label class="card">Name <input id="name" maxlength="24" autocomplete="off" /></label>
+        <button id="done" class="main">Watch it learn</button>
+        <button id="cancel">Cancel</button>
+        <p id="note" role="status"><span id="hint"></span> <b id="verdict"></b></p>
+      </header>
+      <canvas id="page" aria-label="Drawing page"></canvas>
+    </section>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>
