@@ -241,3 +241,7 @@ present rule, rescued 26.
   went over that cap, the worst at 4.7%. A body balanced on a corner can creep by up to 3 mm a second.
 - **Simplified bodies.** Limbs pass through each other, bone mass sits at the joints, and muscles push as well as pull.
 - **Not measured on a slower laptop or a phone.**
+
+## Licence
+
+[MIT](LICENSE). The font is under its own licence, the SIL Open Font License (`src/app/fonts/OFL.txt`).
