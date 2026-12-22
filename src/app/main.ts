@@ -80,7 +80,7 @@ function start(newSeed: number, founder?: Float32Array): void {
   // Whoever arrived in a link goes on first, alone. Evolution numbers a founder 0.
   const arrived: Try = { id: 0, title: `${current().name} as it arrived`, generation: 0, genome: founder };
   tries.push(arrived);
-  perform(arrived.title, [arrived.genome], true);
+  perform(arrived.title, arrived.id, [arrived.genome], true);
 }
 
 /** The only unseeded choice on the page. */
@@ -121,7 +121,8 @@ stage.onmessage = ({ data }: MessageEvent<FrameMessage | PosesMessage>) => {
   if (data.run !== run) return;
   if (data.type === 'poses') poses = data.moments;
   else frame = data;
-  const { title, score, change: at } = data.type === 'poses' ? data.moments.at(-1)! : data;
+  const { title, id, score, change: at } = data.type === 'poses' ? data.moments.at(-1)! : data;
+  lab.show(id);
   if (at === change) credit(score);
   if (title === firstFinisher && score.distance >= COURSE) {
     firstFinisher = null;
@@ -158,15 +159,14 @@ function showBest(): void {
 
 const titleOf = (generation: number) => `Best of generation ${generation}`;
 
-function perform(title: string, cast: Float32Array[], atOnce: boolean): void {
-  const message: CastMessage = { type: 'cast', run, title, cast, atOnce };
+function perform(title: string, id: number, cast: Float32Array[], atOnce: boolean): void {
+  const message: CastMessage = { type: 'cast', run, title, id, cast, atOnce };
   stage.postMessage(message);
 }
 
 /** Show the present: the best so far and its crowd. */
 function keepUp({ generation, best, cast }: GenerationMessage, atOnce: boolean): void {
-  perform(titleOf(generation), cast, atOnce);
-  lab.show(best.id);
+  perform(titleOf(generation), best.id, cast, atOnce);
 }
 
 /** Put an earlier try on stage by itself, or go back to the present. */
@@ -176,8 +176,7 @@ function watch(which: Try | null): void {
   $('past').hidden = !past;
   $('earlier').textContent = past ? 'Back to now' : 'Earlier tries';
   if (past) {
-    perform(past.title, [past.genome], true);
-    lab.show(past.id);
+    perform(past.title, past.id, [past.genome], true);
     // An ancestor picked in the lab may never have been the best: point at whoever was, at the time.
     const { generation } = past;
     const at = tries.includes(past) ? tries.indexOf(past) : tries.filter((t) => t.generation <= generation).length - 1;

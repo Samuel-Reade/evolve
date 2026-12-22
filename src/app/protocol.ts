@@ -74,6 +74,8 @@ export interface CastMessage {
   run: number;
   /** What to call the first of the cast, which the camera follows. */
   title: string;
+  /** Its id in the family tree. */
+  id: number;
   cast: Float32Array[];
   /** Send them on now, and not once the present round is over. */
   atOnce: boolean;
@@ -126,6 +128,8 @@ export interface FrameMessage {
   run: number;
   /** What the star is called. */
   title: string;
+  /** The star's id in the family tree. */
+  id: number;
   /** The last world change the stage has heard of. */
   change: number;
   /** x, y of every joint of every performer, in cast order. */

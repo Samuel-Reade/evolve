@@ -27,6 +27,7 @@ let waiting: CastMessage | null = null;
 let performers: Attempt[] = [];
 let run = 0;
 let title = '';
+let id = 0;
 let labOpen = false;
 /** Show whole walks as poses, for visitors who asked for less motion. */
 let stills = false;
@@ -134,7 +135,7 @@ function raiseCurtain(): void {
   const w = world;
   const cast = stills ? waiting.cast.slice(0, 1) : waiting.cast;
   performers = cast.map((genome) => new Attempt(bp, genome, w));
-  title = waiting.title;
+  ({ title, id } = waiting);
   due = runTrial(bp, cast[0]!, w).time;
   encore = 0;
   sinceLine = null;
@@ -169,10 +170,11 @@ function snapshot(): FrameMessage {
     type: 'frame',
     run,
     title,
+    id,
     change,
     joints,
     down: Uint8Array.from(performers, (p) => (!(p === star && parked) && (p.creature.fallen || p.creature.stalled) ? 1 : 0)),
-    score: { clock: star.clock, distance: star.distance, outcome: star.outcome, sinceLine, time: sinceLine === null ? null : due },
+    score: { clock: star.clock, distance: star.distance, outcome: star.outcome, sinceLine, time: star.distance === COURSE ? due : null },
     ...(labOpen ? { thought: readThought(star.creature) } : {}),
   };
 }

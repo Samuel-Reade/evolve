@@ -67,6 +67,7 @@ export class Lab {
     this.blueprint = blueprint;
     this.report = this.progress = this.pointedAt = this.hover = null;
     this.seen = 0;
+    this.shown = -1;
     this.brain.style.height = `${brainHeight(blueprint)}px`;
   }
 
