@@ -1,36 +1,11 @@
 import { COURSE, FINISHING_PACE, paceOf } from '../../evolve/trial.ts';
 import { FONT, prepare } from '../paper/scene.ts';
 import { INK } from './ink.ts';
+import type { Progress } from './results.ts';
 import { drawCrosshair, drawTime, timeAxis } from './time.ts';
 
 const TOP = 14;
 const BOTTOM = 22;
-
-/** Rows of three, as they arrive in a LabReport. */
-export class Progress {
-  readonly rows: number;
-  private readonly data: Float32Array;
-
-  constructor(data: Float32Array) {
-    this.data = data;
-    this.rows = data.length / 3;
-  }
-
-  generation = (row: number): number => this.data[3 * row]!;
-  best = (row: number): number => this.data[3 * row + 1]!;
-  typical = (row: number): number => this.data[3 * row + 2]!;
-
-  get now(): number {
-    return this.generation(this.rows - 1);
-  }
-
-  /** The last row at or before a generation: where things stood once it had been tested. */
-  rowAt(generation: number): number {
-    let row = this.rows - 1;
-    while (row > 0 && this.generation(row) > generation) row--;
-    return row;
-  }
-}
 
 /**
  * One scale of pace, marked in the words used everywhere else: distances up to the

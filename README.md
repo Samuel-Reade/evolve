@@ -100,7 +100,7 @@ doctored one is refused with a message.
   the next cell up or a muscle longer, blue ones the opposite. Point at a cell to see what it does.
 - **How far, then how fast.** The best and the typical (median) result in each generation, marked wherever the
   world changed or newcomers arrived. The scale is average speed, labelled with distances up to the finish line and
-  with times above it.
+  with times above it. Like the header, it waits for a result to be seen on stage before showing it.
 - **Family tree.** Everyone alive, traced back through their mothers, across the four islands. Pick any
   ancestor of the best so far to see it walk, with its own brain on view.
 

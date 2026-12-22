@@ -1,4 +1,4 @@
-import { COURSE } from '../evolve/trial.ts';
+import { COURSE, paceOf } from '../evolve/trial.ts';
 import { decodeShared, encodeShared, type Shared } from '../share/link.ts';
 import type { Blueprint } from '../sim/blueprint.ts';
 import { presets } from '../sim/presets.ts';
@@ -151,6 +151,7 @@ function showBest(): void {
   $('best').textContent = (seenTime ?? farthest).toFixed(1);
   $('best-unit').textContent = finished ? 'seconds' : `of ${COURSE}`;
   $('best-of').hidden = finished;
+  lab.see(paceOf(seenTime === null ? { distance: farthest, time: null } : { distance: COURSE, time: seenTime }));
 }
 
 // ---- Then and now ----

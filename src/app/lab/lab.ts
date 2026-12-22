@@ -4,7 +4,8 @@ import type { Blueprint } from '../../sim/blueprint.ts';
 import type { FrameMessage, LabReport } from '../protocol.ts';
 import { brainHeight, describeCell, drawBrain, findCell, type Cell } from './brain.ts';
 import { drawFamily, forebearAt } from './family.ts';
-import { drawProgress, Progress } from './progress.ts';
+import { drawProgress } from './progress.ts';
+import { Progress } from './results.ts';
 import { timeAxis } from './time.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +24,8 @@ export class Lab {
   private pointedAt: Cell | null = null;
   private report: LabReport | null = null;
   private progress: Progress | null = null;
+  /** The best pace anyone has watched in this world. */
+  private seen = 0;
   /** Generation under the pointer, in either chart. */
   private hover: number | null = null;
   /** Id of whoever is on stage. */
@@ -63,6 +66,7 @@ export class Lab {
   begin(blueprint: Blueprint): void {
     this.blueprint = blueprint;
     this.report = this.progress = this.pointedAt = this.hover = null;
+    this.seen = 0;
     this.brain.style.height = `${brainHeight(blueprint)}px`;
   }
 
@@ -75,7 +79,20 @@ export class Lab {
 
   receive(report: LabReport): void {
     this.report = report;
-    this.progress = new Progress(report.progress);
+    this.refresh();
+  }
+
+  /** The best pace has been bettered on stage, or forgotten because the world changed. */
+  see(pace: number): void {
+    if (pace === this.seen) return;
+    this.seen = pace;
+    this.refresh();
+  }
+
+  private refresh(): void {
+    if (!this.report) return;
+    const { progress, worldChanges } = this.report;
+    this.progress = new Progress(progress, this.seen, worldChanges.at(-1) ?? 0);
     this.slider.max = String(this.progress.now);
     this.drawCharts();
   }
@@ -119,7 +136,7 @@ export class Lab {
     write('read-best', inWords(progress.best(row)));
     write('read-typical', inWords(progress.typical(row)));
     write('read-generation', String(progress.generation(row)));
-    write('kin', hover === null ? introduce(report.tree, this.shown) : pointOut(report.tree, forebearAt(report.tree, hover)));
+    write('kin', hover === null ? introduce(report.tree, this.shown, this.seen) : pointOut(report.tree, forebearAt(report.tree, hover), this.seen));
     this.fillTable();
   }
 
@@ -152,20 +169,21 @@ function inWords(pace: number): string {
 }
 
 /** The dead were last tested in the world they lived in, which may not be today's. */
-function result(tree: FamilyTree, row: number): string {
+function result(tree: FamilyTree, row: number, seen: number): string {
   const pace = tree.pace[row]!;
+  if (pace > seen * (1 + 1e-6)) return 'with a result not yet seen in this world'; // the tree rounds its numbers
   return `${resultOf(pace).time === null ? 'went' : 'finished in'} ${inWords(pace)} when last tested`;
 }
 
-function pointOut(tree: FamilyTree, row: number): string {
-  return `Ancestor born in generation ${tree.born[row]}, ${result(tree, row)}.`;
+function pointOut(tree: FamilyTree, row: number, seen: number): string {
+  return `Ancestor born in generation ${tree.born[row]}, ${result(tree, row, seen)}.`;
 }
 
 /** Who is on stage, and what they are to the best so far. */
-function introduce(tree: FamilyTree, shown: number): string {
+function introduce(tree: FamilyTree, shown: number, seen: number): string {
   const row = tree.id.indexOf(shown);
   if (row < 0) return 'The one on show left no family, so it is not in the tree.';
-  const who = `On show: born in generation ${tree.born[row]}, ${result(tree, row)}.`;
+  const who = `On show: born in generation ${tree.born[row]}, ${result(tree, row, seen)}.`;
   const steps = tree.line.length - 1 - tree.line.indexOf(row);
   if (!tree.line.includes(row)) return `${who} Not an ancestor of the best so far.`;
   if (steps === 0) return `${who} It is the best so far.`;
