@@ -105,6 +105,8 @@ export interface Score {
   /** Body lengths. */
   distance: number;
   outcome: Outcome | null;
+  /** Seconds since it crossed the finish line, or null before that. */
+  sinceLine: number | null;
 }
 
 /** Stage worker to main thread: moments from the whole walk of the star, in order. */

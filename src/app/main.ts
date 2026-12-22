@@ -120,7 +120,7 @@ stage.onmessage = ({ data }: MessageEvent<FrameMessage | PosesMessage>) => {
   const { title, score } = data.type === 'poses' ? data.moments.at(-1)! : data;
   if (title === firstFinisher && score.distance >= COURSE) {
     firstFinisher = null;
-    say('First finish! Now the fastest time wins.', 3500); // gone before the next round sets off
+    say('First finish! Now the fastest time wins.', 2600); // gone before the next round sets off
   }
 };
 

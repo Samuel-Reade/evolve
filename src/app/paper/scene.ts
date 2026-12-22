@@ -74,12 +74,13 @@ export class Scene {
 
     const lane = layOut(prepare(canvas), world, width, height, size, scale, this.camera - (width * STAR_AT) / scale);
     backdrop(lane);
-    plantFlags(lane, show.best);
+    plantFlags(lane, show.best, frame.score.sinceLine);
     const crowd = Array.from({ length: frame.down.length - 1 }, (_, i) => i + 1);
     for (const who of crowd.filter((w) => frame.down[w])) this.perform(puppet, lane, frame, who, CARD.newsprint);
     for (const who of crowd.filter((w) => !frame.down[w])) {
       this.perform(puppet, lane, frame, who, TINTS[who % TINTS.length]!);
     }
+    if (frame.score.sinceLine !== null) cheer(lane, frame.score.sinceLine);
     ground(lane);
     this.perform(puppet, lane, frame, 0);
     caption(lane, frame);
@@ -289,14 +290,44 @@ function chequers(ctx: CanvasRenderingContext2D, x: number, y: number, across: n
   }
 }
 
+const finishPole = ({ size, scale, base }: Lane) => Math.min(1.35 * size * scale, base - CAPTION - 8);
+
+const CHEER_SECONDS = 1.6;
+const SCRAPS = [CARD.sun, CARD.tomato, CARD.sky, CARD.pink, CARD.teal];
+
+/** A handful of card scraps, thrown from the top of the finishing pole. */
+function cheer(lane: Lane, seconds: number): void {
+  if (seconds > CHEER_SECONDS) return;
+  const { ctx, size, scale, world, toX, toY } = lane;
+  const unit = size * scale;
+  const x = toX(COURSE * size);
+  const y = toY(world.ground.heightAt(COURSE * size)) - finishPole(lane);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (CHEER_SECONDS - seconds) / 0.4);
+  for (let i = 0; i < 18; i++) {
+    const across = 0.55 * wobble(i) * seconds;
+    const up = (0.45 + 0.3 * wobble(i + 0.3)) * seconds - 0.65 * seconds * seconds;
+    ctx.save();
+    ctx.translate(x + across * unit, y - up * unit);
+    ctx.rotate(3 * wobble(i + 0.6) * (1 + seconds));
+    ctx.scale(1, Math.cos(7 * seconds + i)); // turning over as it falls
+    ctx.fillStyle = SCRAPS[i % SCRAPS.length]!;
+    ctx.fillRect(-4, -3, 8, 6);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /** A chequered flag at the finish and, until someone gets there, a pennant at the farthest anyone has been. */
-function plantFlags(lane: Lane, best: Result | null): void {
-  const { ctx, size, scale, base } = lane;
-  const tall = Math.min(1.35 * size * scale, base - CAPTION - 8);
+function plantFlags(lane: Lane, best: Result | null, sinceLine: number | null = null): void {
+  const { ctx, size, scale } = lane;
+  const tall = finishPole(lane);
+  // It flicks as someone goes by, and settles.
+  const flick = sinceLine === null ? 0 : 0.22 * Math.exp(-2.5 * sinceLine) * Math.sin(13 * sinceLine);
   plant(lane, COURSE, tall, 72, (x, y) => {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(0.05);
+    ctx.rotate(0.05 + flick);
     ctx.fillStyle = 'rgb(38 44 52 / 0.2)';
     ctx.fillRect(2, 3, 66, 44);
     chequers(ctx, 0, 0, 6, 4, 11);

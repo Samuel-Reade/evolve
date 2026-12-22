@@ -49,7 +49,8 @@ shows the record: the best result since the world last changed, whoever set it.
 
 A time counts only if the creature is still up 2 seconds after the line. Without that rule, the first champion I
 looked at threw itself across the line and landed on its face. The code that judges a trial also runs the stage,
-so what you watch is what was scored. On stage they walk on past the line for a moment before the next round.
+so what you watch is what was scored. On stage they walk on for one body length past the line, to a
+few scraps of thrown card, before the next round.
 
 No gait is scripted, but the score has opinions. It is average speed, reduced for scraping
 knees, for legs that never take turns, for wasted effort, and for quitting: falling on the head, or

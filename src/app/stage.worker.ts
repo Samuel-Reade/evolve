@@ -1,4 +1,4 @@
-import { Attempt } from '../evolve/trial.ts';
+import { Attempt, COURSE } from '../evolve/trial.ts';
 import type { Blueprint } from '../sim/blueprint.ts';
 import type { Creature } from '../sim/creature.ts';
 import { STEPS_PER_SECOND } from '../sim/physics.ts';
@@ -9,7 +9,9 @@ import type {
 
 /** Plays a few creatures at real speed so they can be watched. */
 
-/** How long everyone walks on once the star's attempt is decided, so that the ending can be seen. */
+/** Body lengths that anyone may walk on past the finish line. */
+const RUN_OFF = 1;
+/** How long the round goes on once the star's attempt is decided, so that the ending can be seen. */
 const ENCORE_SECONDS = 2;
 const FRAME_SECONDS = 1 / 60;
 const STEPS_PER_FRAME = STEPS_PER_SECOND * FRAME_SECONDS;
@@ -32,6 +34,10 @@ let nextStills = 0;
 let paused = false;
 /** Seconds since the star's attempt was decided. */
 let encore = 0;
+/** Seconds since the star crossed the line, or null before that. */
+let sinceLine: number | null = null;
+/** The star's joints where it stopped at the end of the run-off. */
+let parked: Float32Array | null = null;
 let clock = 0;
 let last = performance.now();
 
@@ -82,11 +88,27 @@ setInterval(() => {
   if (roundIsOver()) raiseCurtain();
   while (clock >= FRAME_SECONDS) {
     clock -= FRAME_SECONDS;
-    for (const p of performers) for (let i = 0; i < STEPS_PER_FRAME; i++) p.step();
-    if (performers[0]?.outcome) encore += FRAME_SECONDS;
+    performers.forEach(advance);
+    const star = performers[0];
+    if (star?.outcome) encore += FRAME_SECONDS;
+    if (star?.distance === COURSE) sinceLine = (sinceLine ?? 0) + FRAME_SECONDS;
   }
   if (performers.length > 0) sendFrame();
 }, 4);
+
+/** Move one performer on by a frame, but not beyond the run-off. */
+function advance(p: Attempt): void {
+  const isStar = p === performers[0];
+  for (let i = 0; i < STEPS_PER_FRAME; i++) {
+    if (isStar && parked) return;
+    if (p.creature.distance() < COURSE + RUN_OFF) p.step();
+    else if (isStar) {
+      parked = jointsOf(p);
+      // Out of sight, let the referee see whether it stays up for long enough.
+      while (!p.outcome) p.step();
+    }
+  }
+}
 
 const roundIsOver = () => performers.length === 0 || encore > ENCORE_SECONDS;
 
@@ -107,6 +129,8 @@ function raiseCurtain(): void {
   performers = cast.map((genome) => new Attempt(bp, genome, w));
   title = waiting.title;
   encore = 0;
+  sinceLine = null;
+  parked = null;
 }
 
 /** Run the star's attempt from start to finish at once, and send a few moments from it. */
@@ -115,7 +139,7 @@ function sendPoses(): void {
   const star = performers[0]!;
   const walk = [snapshot()];
   while (!star.outcome) {
-    for (let i = 0; i < STEPS_PER_FRAME; i++) star.step();
+    advance(star);
     walk.push(snapshot());
   }
   const moments = Array.from({ length: POSES }, (_, i) => walk[Math.round((i / (POSES - 1)) * (walk.length - 1))]!);
@@ -130,24 +154,23 @@ function sendFrame(): void {
 
 function snapshot(): FrameMessage {
   const star = performers[0]!;
-  const jointCount = star.creature.body.jointCount;
-  const joints = new Float32Array(performers.length * jointCount * 2);
-  let n = 0;
-  for (const { creature: { body } } of performers) {
-    for (let j = 0; j < jointCount; j++) {
-      joints[n++] = body.x[j]!;
-      joints[n++] = body.y[j]!;
-    }
-  }
+  const perPerformer = star.creature.body.jointCount * 2;
+  const joints = new Float32Array(performers.length * perPerformer);
+  performers.forEach((p, i) => joints.set((p === star && parked) || jointsOf(p), i * perPerformer));
   return {
     type: 'frame',
     run,
     title,
     joints,
-    down: Uint8Array.from(performers, ({ creature: c }) => (c.fallen || c.stalled ? 1 : 0)),
-    score: { clock: star.clock, distance: star.distance, outcome: star.outcome },
+    down: Uint8Array.from(performers, (p) => (!(p === star && parked) && (p.creature.fallen || p.creature.stalled) ? 1 : 0)),
+    score: { clock: star.clock, distance: star.distance, outcome: star.outcome, sinceLine },
     ...(labOpen ? { thought: readThought(star.creature) } : {}),
   };
+}
+
+/** x, y of every joint. */
+function jointsOf({ creature: { body } }: Attempt): Float32Array {
+  return Float32Array.from({ length: body.jointCount * 2 }, (_, i) => (i % 2 ? body.y : body.x)[i >> 1]!);
 }
 
 function readThought({ brain, body }: Creature): Thought {
