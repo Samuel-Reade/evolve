@@ -9,7 +9,7 @@ import { Landing } from './landing.ts';
 import { Scene } from './paper/scene.ts';
 import type {
   AncestorMessage, CastMessage, FrameMessage, GenerationMessage, LabMessage, LabReport, PauseMessage, PickMessage,
-  PosesMessage, StartMessage, StillsMessage, WorldMessage,
+  PosesMessage, Score, StartMessage, StillsMessage, WorldMessage,
 } from './protocol.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -54,6 +54,12 @@ let tries: Try[] = [];
 let past: Try | null = null;
 /** The title of the first ever to finish, until it has been seen to cross the line. */
 let firstFinisher: string | null = null;
+/** World changes so far. */
+let change = 0;
+/** The best time anyone has been seen to set in this world. Evolution is usually ahead of it. */
+let seenTime: number | null = null;
+/** The best distance to show until then. */
+let farthest = 0;
 
 // ---- Runs ----
 
@@ -65,6 +71,7 @@ function start(newSeed: number, founder?: Float32Array): void {
   frame = null;
   poses = null;
   firstFinisher = null;
+  forgetBest();
   lab.begin(current());
   tellBoth({ type: 'start', run: ++run, blueprint: current(), world: settingsOf(world), seed, founder });
   $('seed').textContent = String(seed);
@@ -102,11 +109,8 @@ evolution.onmessage = ({ data }: MessageEvent<GenerationMessage | AncestorMessag
   else if (best.time === null) firstFinisher = null; // the world has changed
   latest = data;
   $('generation').textContent = String(generation);
-  const finished = best.time !== null;
-  $('best-name').textContent = finished ? 'Best time' : 'Best';
-  $('best').textContent = (best.time ?? Math.max(0, best.distance)).toFixed(1);
-  $('best-unit').textContent = finished ? 'seconds' : `of ${COURSE}`;
-  $('best-of').hidden = finished;
+  if (best.time === null) farthest = Math.max(0, best.distance);
+  showBest();
   if (tries.at(-1)?.id !== best.id) {
     tries.push({ id: best.id, title: titleOf(generation), generation, genome: cast[0]! });
     trySlider.max = String(tries.length - 1);
@@ -117,12 +121,37 @@ stage.onmessage = ({ data }: MessageEvent<FrameMessage | PosesMessage>) => {
   if (data.run !== run) return;
   if (data.type === 'poses') poses = data.moments;
   else frame = data;
-  const { title, score } = data.type === 'poses' ? data.moments.at(-1)! : data;
+  const { title, score, change: at } = data.type === 'poses' ? data.moments.at(-1)! : data;
+  if (at === change) credit(score);
   if (title === firstFinisher && score.distance >= COURSE) {
     firstFinisher = null;
     say('First finish! Now the fastest time wins.', 2600); // gone before the next round sets off
   }
 };
+
+// ---- The best so far, as seen on stage ----
+
+function forgetBest(): void {
+  seenTime = null;
+  farthest = 0;
+}
+
+/** A time goes up when its owner crosses the line on stage, and not when evolution finds it. */
+function credit({ time, distance }: Score): void {
+  if (time !== null && (seenTime === null || time < seenTime)) seenTime = time;
+  // Evolution has a finisher that has yet to be seen, so go by what can be seen.
+  else if (seenTime === null && latest && latest.best.time !== null && distance > farthest) farthest = distance;
+  else return;
+  showBest();
+}
+
+function showBest(): void {
+  const finished = seenTime !== null;
+  $('best-name').textContent = finished ? 'Best time' : 'Best';
+  $('best').textContent = (seenTime ?? farthest).toFixed(1);
+  $('best-unit').textContent = finished ? 'seconds' : `of ${COURSE}`;
+  $('best-of').hidden = finished;
+}
 
 // ---- Then and now ----
 
@@ -189,7 +218,8 @@ for (const slider of Object.values(sliders)) {
     clearTimeout(settling);
     settling = window.setTimeout(() => {
       world = makeWorld(readSliders());
-      tellBoth({ type: 'world', world: settingsOf(world) });
+      forgetBest();
+      tellBoth({ type: 'world', world: settingsOf(world), change: ++change });
     }, 150);
   };
 }

@@ -31,6 +31,8 @@ export interface StillsMessage {
 export interface WorldMessage {
   type: 'world';
   world: WorldSettings;
+  /** Goes up by one each time. The stage repeats it, so that walks in an older world can be told apart. */
+  change: number;
 }
 
 /** Main thread to either worker: the lab is open or shut, so its reports are or are not wanted. */
@@ -107,6 +109,8 @@ export interface Score {
   outcome: Outcome | null;
   /** Seconds since it crossed the finish line, or null before that. */
   sinceLine: number | null;
+  /** The time to its credit: null until it crosses, and for good if it will fall or the world changed on the way. */
+  time: number | null;
 }
 
 /** Stage worker to main thread: moments from the whole walk of the star, in order. */
@@ -122,6 +126,8 @@ export interface FrameMessage {
   run: number;
   /** What the star is called. */
   title: string;
+  /** The last world change the stage has heard of. */
+  change: number;
   /** x, y of every joint of every performer, in cast order. */
   joints: Float32Array;
   /** One per performer: 1 if it has fallen or given up, or else 0. */

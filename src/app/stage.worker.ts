@@ -1,4 +1,4 @@
-import { Attempt, COURSE } from '../evolve/trial.ts';
+import { Attempt, COURSE, runTrial } from '../evolve/trial.ts';
 import type { Blueprint } from '../sim/blueprint.ts';
 import type { Creature } from '../sim/creature.ts';
 import { STEPS_PER_SECOND } from '../sim/physics.ts';
@@ -36,6 +36,10 @@ let paused = false;
 let encore = 0;
 /** Seconds since the star crossed the line, or null before that. */
 let sinceLine: number | null = null;
+/** The time the star is about to earn, if any. Known beforehand, so that a dive over the line is never credited. */
+let due: number | null = null;
+/** The last world change heard of. */
+let change = 0;
 /** The star's joints where it stopped at the end of the run-off. */
 let parked: Float32Array | null = null;
 let clock = 0;
@@ -61,6 +65,7 @@ self.onmessage = (event: MessageEvent<Inbound>) => {
     waiting = null;
     nextStills = 0;
   } else if (message.type === 'world') {
+    change = message.change;
     changeWorld(makeWorld(message.world));
   } else if (message.run === run) {
     waiting = message;
@@ -117,8 +122,10 @@ function changeWorld(next: World): void {
   nextStills = 0;
   const sameGround = world?.hills === next.hills && world.gaps === next.gaps;
   world = next;
-  if (sameGround) for (const p of performers) p.creature.body.world = next;
-  else if (!stills) raiseCurtain();
+  if (sameGround) {
+    for (const p of performers) p.creature.body.world = next;
+    due = null; // a walk through two worlds is a record in neither
+  } else if (!stills) raiseCurtain();
 }
 
 function raiseCurtain(): void {
@@ -128,6 +135,7 @@ function raiseCurtain(): void {
   const cast = stills ? waiting.cast.slice(0, 1) : waiting.cast;
   performers = cast.map((genome) => new Attempt(bp, genome, w));
   title = waiting.title;
+  due = runTrial(bp, cast[0]!, w).time;
   encore = 0;
   sinceLine = null;
   parked = null;
@@ -161,9 +169,10 @@ function snapshot(): FrameMessage {
     type: 'frame',
     run,
     title,
+    change,
     joints,
     down: Uint8Array.from(performers, (p) => (!(p === star && parked) && (p.creature.fallen || p.creature.stalled) ? 1 : 0)),
-    score: { clock: star.clock, distance: star.distance, outcome: star.outcome, sinceLine },
+    score: { clock: star.clock, distance: star.distance, outcome: star.outcome, sinceLine, time: sinceLine === null ? null : due },
     ...(labOpen ? { thought: readThought(star.creature) } : {}),
   };
 }

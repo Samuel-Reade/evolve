@@ -45,7 +45,8 @@ npm run bench -- --hills 0.5 --adapt 60    # walkers meet hills
 
 The finish line is 10 body lengths away and there are 20 seconds to reach it. Until someone finishes, the farthest
 is best. After that, the fastest is. Both come down to one number, the average speed over the course. The page
-shows the record: the best result since the world last changed, whoever set it.
+shows the record since the world last changed. Evolution runs ahead of the stage, so a time goes up only when a
+creature is seen to set it.
 
 A time counts only if the creature is still up 2 seconds after the line. Without that rule, the first champion I
 looked at threw itself across the line and landed on its face. The code that judges a trial also runs the stage,
