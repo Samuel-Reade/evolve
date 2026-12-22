@@ -51,6 +51,8 @@ interface Try {
 let tries: Try[] = [];
 /** The earlier try on stage, or null while the stage keeps up with evolution. */
 let past: Try | null = null;
+/** The title of the first ever to finish, until it has been seen to cross the line. */
+let firstFinisher: string | null = null;
 
 // ---- Runs ----
 
@@ -61,6 +63,7 @@ function start(newSeed: number, founder?: Float32Array): void {
   latest = null;
   frame = null;
   poses = null;
+  firstFinisher = null;
   lab.begin(current());
   tellBoth({ type: 'start', run: ++run, blueprint: current(), world: settingsOf(world), seed, founder });
   $('seed').textContent = String(seed);
@@ -94,7 +97,8 @@ evolution.onmessage = ({ data }: MessageEvent<GenerationMessage | AncestorMessag
   }
   const { generation, best, cast } = data;
   const firstFinish = best.time !== null && latest?.best.time === null;
-  if (firstFinish) say('First finish! Now the fastest time wins.');
+  if (firstFinish) firstFinisher = titleOf(generation);
+  else if (best.time === null) firstFinisher = null; // the world has changed
   latest = data;
   $('generation').textContent = String(generation);
   const finished = best.time !== null;
@@ -103,7 +107,7 @@ evolution.onmessage = ({ data }: MessageEvent<GenerationMessage | AncestorMessag
   $('best-unit').textContent = finished ? 'seconds' : `of ${COURSE}`;
   $('best-of').hidden = finished;
   if (tries.at(-1)?.id !== best.id) {
-    tries.push({ id: best.id, title: `Best of generation ${generation}`, generation, genome: cast[0]! });
+    tries.push({ id: best.id, title: titleOf(generation), generation, genome: cast[0]! });
     trySlider.max = String(tries.length - 1);
   }
   if (!past) keepUp(data, firstFinish); // which is worth cutting a round short for
@@ -112,9 +116,16 @@ stage.onmessage = ({ data }: MessageEvent<FrameMessage | PosesMessage>) => {
   if (data.run !== run) return;
   if (data.type === 'poses') poses = data.moments;
   else frame = data;
+  const { title, score } = data.type === 'poses' ? data.moments.at(-1)! : data;
+  if (title === firstFinisher && score.distance >= COURSE) {
+    firstFinisher = null;
+    say('First finish! Now the fastest time wins.', 3500); // gone before the next round sets off
+  }
 };
 
 // ---- Then and now ----
+
+const titleOf = (generation: number) => `Best of generation ${generation}`;
 
 function perform(title: string, cast: Float32Array[], atOnce: boolean): void {
   const message: CastMessage = { type: 'cast', run, title, cast, atOnce };
@@ -123,7 +134,7 @@ function perform(title: string, cast: Float32Array[], atOnce: boolean): void {
 
 /** Show the present: the best so far and its crowd. */
 function keepUp({ generation, best, cast }: GenerationMessage, atOnce: boolean): void {
-  perform(`Best of generation ${generation}`, cast, atOnce);
+  perform(titleOf(generation), cast, atOnce);
   lab.show(best.id);
 }
 
@@ -282,10 +293,10 @@ lessMotion.onchange = () => setStills(lessMotion.matches);
 const scene = new Scene();
 
 let quiet = 0;
-function say(text: string): void {
+function say(text: string, milliseconds = 8000): void {
   $('message').textContent = text;
   clearTimeout(quiet);
-  quiet = window.setTimeout(() => ($('message').textContent = ''), 8000);
+  quiet = window.setTimeout(() => ($('message').textContent = ''), milliseconds);
 }
 
 function paint(): void {
