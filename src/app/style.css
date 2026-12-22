@@ -89,6 +89,31 @@ select, #name { border: 0; background: none; color: inherit; font: inherit; font
 .card select { min-height: 40px; max-width: 170px; cursor: pointer; }
 .card #name { width: 130px; min-height: 40px; }
 
+/* ---- The opening screen: three cards of one size ---- */
+
+#landing { height: auto; min-height: 100%; align-items: center; justify-content: safe center; padding: 24px 20px; }
+#landing h1 { margin: 0; font-size: clamp(38px, 6vw, 64px); }
+#landing h2 { margin: 14px 0 0; font-size: 21px; font-weight: 600; text-align: center; }
+#landing-note { margin: 6px 0 0; text-align: center; }
+#landing-note:empty { display: none; }
+.choices {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 24px;
+  width: 100%; max-width: 1040px; margin-top: 28px;
+}
+.choice { display: flex; flex-direction: column; padding: 16px; text-align: left; white-space: normal; }
+#landing .choice::before { clip-path: polygon(0.4% 0.8%, 99.4% 0, 100% 99%, 48% 99.6%, 0.8% 100%); }
+#landing .choice:nth-of-type(2)::before { clip-path: polygon(0 0, 52% 0.7%, 99.6% 0.3%, 99% 100%, 0.5% 99.2%); }
+#landing .choice:nth-of-type(3)::before { clip-path: polygon(0.7% 0.3%, 100% 0.9%, 99.3% 99.4%, 40% 100%, 0 99.3%); }
+.choice canvas { aspect-ratio: 8 / 7; }
+.about { display: block; padding: 14px 2px 2px; font-weight: 450; }
+.about b { display: block; font-size: 23px; font-weight: 750; line-height: 1.2; }
+@media (max-width: 700px) {
+  .choices { grid-template-columns: 1fr; gap: 14px; margin-top: 20px; }
+  .choice { flex-direction: row; align-items: center; gap: 16px; padding: 12px; }
+  .choice canvas { width: 42%; flex: none; }
+  .about { padding: 0; }
+}
+
 /* ---- Sliders: a pencil line and a disc of card ---- */
 
 input[type='range'] { appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: pointer; }

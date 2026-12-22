@@ -64,6 +64,11 @@ The stage keeps up with evolution: each round, the best so far sets off with ten
 back. Its slider runs from the first try to the latest, with one stop for every brain that ever held the record, and
 each performs again by itself. These are the real brains, run again in the world as it is now, and not recordings.
 
+## Choosing a creature
+
+The page opens on three cards: Strider, Scout, or build your own from a blank page. A copied link or a `?seed=`
+skips them and goes straight to its run (a seed runs Strider).
+
 ## Drawing your own
 
 Draw bones, stretch muscles between them and press *Watch it learn*. Whatever the creature is drawn

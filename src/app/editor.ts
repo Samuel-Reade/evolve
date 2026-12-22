@@ -63,9 +63,10 @@ export class Editor {
     new ResizeObserver(() => this.draw()).observe(this.canvas);
   }
 
-  open(bp: Blueprint): void {
+  /** Start from a creature, or from a blank page. */
+  open(bp: Blueprint | null): void {
     this.panel.hidden = false;
-    this.nameBox.value = bp.name;
+    this.nameBox.value = bp?.name ?? '';
     this.sketch.load(bp);
     this.choose('bone');
   }

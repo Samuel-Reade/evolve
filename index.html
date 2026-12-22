@@ -10,7 +10,26 @@
     <link rel="stylesheet" href="/src/app/style.css" />
   </head>
   <body>
-    <section id="show">
+    <section id="landing" hidden>
+      <h1 aria-label="Watch It Walk"><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">t</span><span aria-hidden="true">c</span><span aria-hidden="true">h</span><i></i><span aria-hidden="true">I</span><span aria-hidden="true">t</span><i></i><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">l</span><span aria-hidden="true">k</span></h1>
+      <h2>Who should learn to walk?</h2>
+      <p id="landing-note" role="status"></p>
+      <div class="choices">
+        <button class="choice" data-preset="Strider">
+          <canvas aria-hidden="true"></canvas>
+          <span class="about"><b>Strider</b> <span>Two legs, and a tail for balance.</span></span>
+        </button>
+        <button class="choice" data-preset="Scout">
+          <canvas aria-hidden="true"></canvas>
+          <span class="about"><b>Scout</b> <span>Four legs under a stiff back.</span></span>
+        </button>
+        <button class="choice">
+          <canvas aria-hidden="true"></canvas>
+          <span class="about"><b>Build your own</b> <span>Draw its bones and muscles.</span></span>
+        </button>
+      </div>
+    </section>
+    <section id="show" hidden>
       <header>
         <h1 aria-label="Watch It Walk"><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">t</span><span aria-hidden="true">c</span><span aria-hidden="true">h</span><i></i><span aria-hidden="true">I</span><span aria-hidden="true">t</span><i></i><span aria-hidden="true">W</span><span aria-hidden="true">a</span><span aria-hidden="true">l</span><span aria-hidden="true">k</span></h1>
         <p class="score">

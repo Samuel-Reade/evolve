@@ -5,6 +5,7 @@ import { presets } from '../sim/presets.ts';
 import { EARTH, makeWorld, type World, type WorldSettings } from '../sim/world.ts';
 import { Editor } from './editor.ts';
 import { Lab } from './lab/lab.ts';
+import { Landing } from './landing.ts';
 import { Scene } from './paper/scene.ts';
 import type {
   AncestorMessage, CastMessage, FrameMessage, GenerationMessage, LabMessage, LabReport, PauseMessage, PickMessage,
@@ -212,7 +213,8 @@ function openLink(): boolean {
   if (!location.hash.startsWith('#c=')) return false;
   const found = decodeShared(location.hash.slice(3));
   if (!found) {
-    say('That link is damaged, so here is a new creature instead.');
+    if (screen === 'landing') $('landing-note').textContent = 'That link is damaged, but you can start a new creature here.';
+    else say('That link is damaged, so nothing has changed.');
     return false;
   }
   world = makeWorld(found.world);
@@ -239,35 +241,43 @@ $('copy').onclick = async () => {
 };
 
 window.onhashchange = () => {
-  if (openLink()) closeEditor();
+  if (openLink()) goTo('show');
 };
 
-// ---- Editor ----
+// ---- Screens ----
 
-let drawing = false;
-const editor = new Editor((bp) => {
-  closeEditor();
-  addCreature(bp);
-  startAfresh();
-}, closeEditor);
+let screen: 'landing' | 'show' | 'editor' = 'landing';
 
-function closeEditor(): void {
-  editor.close();
-  drawing = false;
-  $('show').hidden = false;
+function goTo(next: typeof screen): void {
+  screen = next;
+  $('landing').hidden = next !== 'landing';
+  $('show').hidden = next !== 'show';
+  if (next !== 'editor') editor.close();
   rest();
 }
 
-$('draw').onclick = () => {
-  drawing = true;
-  $('show').hidden = true;
-  editor.open(current());
-  rest();
-};
+new Landing((preset) => {
+  if (preset === null) return draw(null);
+  picker.selectedIndex = preset;
+  startAfresh();
+  goTo('show');
+});
+
+const editor = new Editor((bp) => {
+  addCreature(bp);
+  startAfresh();
+  goTo('show');
+}, () => goTo(run === 0 ? 'landing' : 'show')); // with nobody walking yet, there is no show to go back to
+
+function draw(from: Blueprint | null): void {
+  goTo('editor');
+  editor.open(from);
+}
+$('draw').onclick = () => draw(current());
 
 /** Evolving is hard work for a phone, so stop while drawing or out of sight. */
 function rest(): void {
-  tellBoth({ type: 'pause', paused: drawing || document.hidden });
+  tellBoth({ type: 'pause', paused: screen !== 'show' || document.hidden });
 }
 document.onvisibilitychange = rest;
 
@@ -301,7 +311,7 @@ function say(text: string, milliseconds = 8000): void {
 
 function paint(): void {
   requestAnimationFrame(paint);
-  if (drawing) return;
+  if (screen !== 'show') return;
   const show = { blueprint: current(), world, best: latest?.best ?? null };
   if (stills) {
     if (!poses) return;
@@ -317,10 +327,12 @@ for (const bp of presets) addCreature(bp);
 picker.selectedIndex = 0;
 picker.onchange = startAfresh;
 $('again').onclick = startAfresh;
-if (!openLink()) {
-  const asked = Number(new URLSearchParams(location.search).get('seed'));
-  if (asked) start(asked);
-  else startAfresh();
-}
+// A link or a seed asks for a particular run, so it goes straight there.
+const asked = Number(new URLSearchParams(location.search).get('seed'));
+if (openLink()) goTo('show');
+else if (asked) {
+  start(asked);
+  goTo('show');
+} else goTo('landing');
 if (lessMotion.matches) setStills(true);
 paint();
