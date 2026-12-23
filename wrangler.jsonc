@@ -1,0 +1,12 @@
+{
+  "name": "watch-it-walk",
+  "compatibility_date": "2026-12-01",
+  // A static site: Cloudflare serves what `npm run build` leaves in dist.
+  "assets": { "directory": "./dist" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "watchitwalk.com", "custom_domain": true },
+    { "pattern": "www.watchitwalk.com", "custom_domain": true }
+  ]
+}
